@@ -1,16 +1,14 @@
-name: build uxplay-windows
+name: build AirPlay-Windows
 
 on:
   push:
     branches:
-      - multi-arch
       - main
     tags:
       - "v*"
       - "test*"
   pull_request:
     branches:
-      - multi-arch
       - main
   workflow_dispatch:
 
@@ -104,28 +102,24 @@ jobs:
         id: upload-unsigned-artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: uxplay-windows-${{ matrix.architecture }}
+          name: AirPlay-Windows-${{ matrix.architecture }}
           path: out/${{ matrix.architecture }}/artifacts/*
           if-no-files-found: error
-
-      - name: sign ${{ matrix.architecture }} artifacts
-        id: sign-artifacts
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/test')
-        uses: signpath/github-action-submit-signing-request@v2
+  release:
+    name: publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: download built artifacts
+        uses: actions/download-artifact@v7
         with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-          github-artifact-id: ${{ steps.upload-unsigned-artifacts.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: out/${{ matrix.architecture }}/signed
+          pattern: AirPlay-Windows-*
+          merge-multiple: true
+          path: release-artifacts
 
-      - name: upload signed ${{ matrix.architecture }} artifacts
-        if: steps.sign-artifacts.outcome == 'success'
-        uses: actions/upload-artifact@v7
-        with:
-          name: uxplay-windows-${{ matrix.architecture }}-signed
-          path: out/${{ matrix.architecture }}/signed/*
-          if-no-files-found: error
+      - name: create GitHub Release
+        shell: bash
+        run: gh release create "${GITHUB_REF_NAME}" release-artifacts/* --repo "$GITHUB_REPOSITORY" --generate-notes

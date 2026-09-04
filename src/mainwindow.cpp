@@ -85,7 +85,7 @@ QString MainWindow::machineArgumentsPath() const {
     if (programDataPath.isEmpty()) {
         programDataPath = "C:/ProgramData";
     }
-    return programDataPath + "/uxplay-windows/arguments.txt";
+    return programDataPath + "/AirPlay-Windows/arguments.txt";
 }
 
 QString MainWindow::activeArgumentsPath() const {
@@ -119,7 +119,7 @@ void MainWindow::ensureSettingsFileExists() {
     QFile file(userArgumentsPath());
     if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QTextStream out(&file);
-        out << "-n uxplay-windows -nh";
+        out << "-n AirPlay-Windows -nh";
         file.close();
     }
 }
@@ -147,11 +147,11 @@ QStringList MainWindow::getArgumentsFromFile() {
 
     qWarning().noquote()
         << "[arguments] Unable to read the selected file; using built-in defaults.";
-    return QStringList() << "-n" << "uxplay-windows" << "-nh";
+    return QStringList() << "-n" << "AirPlay-Windows" << "-nh";
 }
 
 void MainWindow::setupUI() {
-    setWindowTitle("uxplay-windows");
+    setWindowTitle("AirPlay-Windows");
     setWindowIcon(QApplication::windowIcon());
     setFixedSize(300, 260);
 
@@ -170,7 +170,7 @@ void MainWindow::setupUI() {
     connect(m_bleCheckbox, &QCheckBox::toggled, this, &MainWindow::toggleBle);
     layout->addWidget(m_bleCheckbox);
 
-    m_autostartCheckbox = new QCheckBox("Open uxplay-windows at login", this);
+    m_autostartCheckbox = new QCheckBox("Open AirPlay-Windows at login", this);
     m_autostartCheckbox->setChecked(isAutostartEnabled());
     connect(m_autostartCheckbox, &QCheckBox::toggled,
             this, &MainWindow::toggleAutostart);
@@ -244,7 +244,7 @@ void MainWindow::setupTray() {
         trayIcon = QApplication::style()->standardIcon(QStyle::SP_MediaPlay);
     }
     m_tray->setIcon(trayIcon);
-    m_tray->setToolTip("uxplay-windows");
+    m_tray->setToolTip("AirPlay-Windows");
 
     m_trayMenu = new QMenu(this);
     m_trayMenu->addAction("Quit", this, &MainWindow::quit);
@@ -271,7 +271,7 @@ void MainWindow::toggleBle(bool checked) {
 
     settings.setValue("ble_enabled", checked);
     
-    m_tray->showMessage("uxplay-windows", "Please restart the uxplay-windows to apply changes.\n(Right-click the Tray Icon)", 
+    m_tray->showMessage("AirPlay-Windows", "Please restart the AirPlay-Windows to apply changes.\n(Right-click the Tray Icon)", 
                         QSystemTrayIcon::Information, 3000);
 }
 
@@ -282,7 +282,7 @@ void MainWindow::toggleForceFullscreen(bool checked) {
     }
 
     settings.setValue("force_fs_enabled", checked);
-    m_tray->showMessage("uxplay-windows", "Please restart the uxplay-windows to apply changes.\n(Right-click the Tray Icon)", 
+    m_tray->showMessage("AirPlay-Windows", "Please restart the AirPlay-Windows to apply changes.\n(Right-click the Tray Icon)", 
                         QSystemTrayIcon::Information, 3000);
 }
 
@@ -296,7 +296,7 @@ void MainWindow::onRendererChanged(int /*index*/) {
     if (saved == mode) return;
 
     settings.setValue("renderer_mode", mode);
-    m_tray->showMessage("uxplay-windows", "Please restart the uxplay-windows to apply changes.\n(Right-click the Tray Icon)", 
+    m_tray->showMessage("AirPlay-Windows", "Please restart the AirPlay-Windows to apply changes.\n(Right-click the Tray Icon)", 
                         QSystemTrayIcon::Information, 3000);
 }
 
@@ -440,7 +440,7 @@ void MainWindow::onAirplayStopped() {
 }
 
 void MainWindow::onAirplayError(const QString &message) {
-    m_tray->showMessage("uxplay-windows", message, QSystemTrayIcon::Warning, 3000);
+    m_tray->showMessage("AirPlay-Windows", message, QSystemTrayIcon::Warning, 3000);
 }
 
 void MainWindow::toggleAutostart(bool checked) {
@@ -450,16 +450,16 @@ void MainWindow::toggleAutostart(bool checked) {
 
 bool MainWindow::isAutostartEnabled() const {
     QSettings reg("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
-    return reg.contains("uxplay-windows");
+    return reg.contains("AirPlay-Windows");
 }
 
 void MainWindow::setAutostart(bool enabled) {
     QSettings reg("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
     if (enabled) {
         QString path = QDir::toNativeSeparators(QApplication::applicationFilePath());
-        reg.setValue("uxplay-windows", "\"" + path + "\"");
+        reg.setValue("AirPlay-Windows", "\"" + path + "\"");
     } else {
-        reg.remove("uxplay-windows");
+        reg.remove("AirPlay-Windows");
     }
 }
 
@@ -573,7 +573,7 @@ bool MainWindow::ensureBonjourServiceInstalled() {
             "must be met:\n\n"
             "1. Both devices must be connected to the same local network.\n"
             "2. Bluetooth must be enabled on both devices.\n"
-            "3. Bluetooth Discovery must remain enabled in uxplay-windows.\n\n"
+            "3. Bluetooth Discovery must remain enabled in AirPlay-Windows.\n\n"
             "Without Bonjour, your devices may still be unable to find each other."
         );
         return true;

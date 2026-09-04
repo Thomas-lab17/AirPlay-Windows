@@ -107,8 +107,8 @@ int main(int argc, char *argv[]) {
 #endif
 
     QApplication app(argc, argv);
-    app.setOrganizationName("leapbtw");
-    app.setApplicationName("uxplay-windows");
+    app.setOrganizationName("Thomas-lab17");
+    app.setApplicationName("AirPlay-Windows");
     app.setWindowIcon(QIcon(QApplication::applicationDirPath() + "/resources/icon.ico"));
     
     QString appPath = QApplication::applicationDirPath();

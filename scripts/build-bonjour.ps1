@@ -1,4 +1,4 @@
-<# Prepares the x64 or ARM64 Bonjour SDK required by uxplay-windows.
+<# Prepares the x64 or ARM64 Bonjour SDK required by AirPlay-Windows.
    Downloads, patches, and builds dnssd.dll and mDNSResponder when needed. #>
 [CmdletBinding()]
 param(

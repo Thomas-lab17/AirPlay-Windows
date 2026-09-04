@@ -387,8 +387,8 @@ function Stage-Runtime {
         Out-Null
 
     Copy-Item `
-        (Join-Path $buildDir "uxplay-windows.exe") `
-        (Join-Path $stageDir "uxplay-windows.exe") `
+        (Join-Path $buildDir "AirPlay-Windows.exe") `
+        (Join-Path $stageDir "AirPlay-Windows.exe") `
         -Force
     Copy-Item `
         (Join-Path $beaconOutDir "dist\uxplay-bluetooth-beacon.exe") `
@@ -427,7 +427,7 @@ function Stage-Runtime {
             "--no-translations",
             "--no-compiler-runtime",
             "--dir", $stageDir,
-            (Join-Path $stageDir "uxplay-windows.exe")
+            (Join-Path $stageDir "AirPlay-Windows.exe")
         )
 
     $gstPluginDir = Join-Path $prefix "lib\gstreamer-1.0"
@@ -561,7 +561,7 @@ function Ensure-Wix {
 
 function Build-Artifacts {
     New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
-    $zip = Join-Path $artifactDir "uxplay-windows-$Architecture-portable.zip"
+    $zip = Join-Path $artifactDir "AirPlay-Windows-$Architecture-portable.zip"
     if (Test-Path -LiteralPath $zip) {
         Remove-Item -LiteralPath $zip -Force
     }
@@ -573,7 +573,7 @@ function Build-Artifacts {
     if (-not $SkipInstaller) {
         Ensure-Wix
         $dotnet = (Get-Command dotnet.exe -ErrorAction Stop).Source
-        $msi = Join-Path $artifactDir "uxplay-windows-$Architecture.msi"
+        $msi = Join-Path $artifactDir "AirPlay-Windows-$Architecture.msi"
         $wixPdb = [IO.Path]::ChangeExtension($msi, ".wixpdb")
         if (Test-Path -LiteralPath $wixPdb) {
             Remove-Item -LiteralPath $wixPdb -Force

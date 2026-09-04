@@ -2,28 +2,28 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
      
-  <!-- version number is mayor.minor.zero.uxplayversion -->
+  <!-- version number is major.minor.zero.build -->
   <Package
-    Id="uxplaywindows"
-    Name="uxplay-windows"
-    Manufacturer="leapbtw"
-    Version="2.1.0.1736"
-    UpgradeCode="00000eaf-dcca-458f-ab77-aaef11ce4ba8"
+    Id="1fbc377a-d745-40dd-8997-91f319708753"
+    Name="AirPlay-Windows"
+    Manufacturer="Thomas-lab17"
+    Version="1.0.0.1740"
+    UpgradeCode="6d955d31-47e7-4751-95b3-718212574917"
     Language="1033"
     Scope="perMachine">
 
     <MajorUpgrade
-      DowngradeErrorMessage="A newer version of uxplay-windows is already installed." />
+      DowngradeErrorMessage="A newer version of AirPlay-Windows is already installed." />
     <WixVariable Id="WixUILicenseRtf" Value="./docs/LICENSE.rtf" />
     <MediaTemplate EmbedCab="yes" />
 
     <ui:WixUI Id="WixUI_FeatureTree" />
 
     <StandardDirectory Id="ProgramFiles6432Folder">
-      <Directory Id="INSTALLDIR" Name="uxplay-windows" />
+      <Directory Id="INSTALLDIR" Name="AirPlay-Windows" />
     </StandardDirectory>
 
-    <Feature Id="MainFeature" Title="uxplay-windows" Level="1">
+    <Feature Id="MainFeature" Title="AirPlay-Windows" Level="1">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentGroupRef Id="AppExe" />
       <ComponentRef Id="ProgramMenuShortcutComponent" />
@@ -39,15 +39,15 @@
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLDIR">
       <Files Include="./release/**">
-        <Exclude Files="./release/uxplay-windows.exe;**/*.pdb;**/uxplay-windows.exe" />
+        <Exclude Files="./release/AirPlay-Windows.exe;**/*.pdb;**/AirPlay-Windows.exe" />
       </Files>
     </ComponentGroup>
 
     <ComponentGroup Id="AppExe" Directory="INSTALLDIR">
       <Component Id="AppExeComponent"
-                 Guid="e5f23b9b-b726-4738-85ba-63892cff1924">
+                 Guid="971d2426-fae9-4208-a226-c0e5c66a1c2f">
         <File Id="AppExeFile"
-              Source="./release/uxplay-windows.exe"
+              Source="./release/AirPlay-Windows.exe"
               KeyPath="yes" />
       </Component>
     </ComponentGroup>
@@ -56,37 +56,37 @@
     <StandardDirectory Id="ProgramMenuFolder" />
 
     <Component Id="ProgramMenuShortcutComponent"
-               Guid="cd347554-b38e-47f5-801d-152447366101"
+               Guid="ea6d8134-96fe-46a7-a811-dbeb49fc904a"
                Directory="ProgramMenuFolder">
       <RegistryValue
         Root="HKCU"
-        Key="Software\leapbtw\uxplay-windows"
+        Key="Software\Thomas-lab17\AirPlay-Windows"
         Name="ProgramMenuShortcut"
         Type="integer"
         Value="1"
         KeyPath="yes" />
       <Shortcut
-        Name="uxplay-windows"
+        Name="AirPlay-Windows"
         Directory="ProgramMenuFolder"
-        Target="[INSTALLDIR]uxplay-windows.exe"
+        Target="[INSTALLDIR]AirPlay-Windows.exe"
         WorkingDirectory="INSTALLDIR"
         Advertise="no" />
     </Component>
 
     <Component Id="DesktopShortcutComponent"
-               Guid="63bb69df-4292-4053-848c-fb369bed6273"
+               Guid="2bd3cf90-d63b-4a96-9188-db2b06c9da2e"
                Directory="DesktopFolder">
       <RegistryValue
         Root="HKCU"
-        Key="Software\leapbtw\uxplay-windows"
+        Key="Software\Thomas-lab17\AirPlay-Windows"
         Name="DesktopShortcut"
         Type="integer"
         Value="1"
         KeyPath="yes" />
       <Shortcut
-        Name="uxplay-windows"
+        Name="AirPlay-Windows"
         Directory="DesktopFolder"
-        Target="[INSTALLDIR]uxplay-windows.exe"
+        Target="[INSTALLDIR]AirPlay-Windows.exe"
         WorkingDirectory="INSTALLDIR"
         Advertise="no" />
     </Component>
