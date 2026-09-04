@@ -4,7 +4,7 @@
      
   <!-- version number is major.minor.zero.build -->
   <Package
-    Id="1fbc377a-d745-40dd-8997-91f319708753"
+    Id="airplaywindows"
     Name="AirPlay-Windows"
     Manufacturer="Thomas-lab17"
     Version="1.0.0.1740"
