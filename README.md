@@ -2,9 +2,11 @@
 
 Free (GPLv3) AirPlay mirror + audio receiver for Windows — turn a Windows PC into an AirPlay receiver so an iPhone/iPad/Mac can mirror its screen or stream audio to it.
 
+![Build](https://github.com/Thomas-lab17/AirPlay-Windows/actions/workflows/build-airplay-windows.yml/badge.svg)
+
 ## Installation
 
-Download the latest release from the [Releases page](https://github.com/Thomas-lab17/AirPlay-Windows/releases/latest).
+Download the latest release from the [Releases page](https://github.com/Thomas-lab17/AirPlay-Windows/releases/latest). Pick the **x64** MSI or portable ZIP for virtually all PCs; choose **arm64** only on Windows-on-ARM devices.
 
 After installing, control AirPlay-Windows from its tray icon! Right-click it to start or stop AirPlay. \
 You can also set it to run automatically when your PC starts (tick **Open AirPlay-Windows at login** in the app window).
