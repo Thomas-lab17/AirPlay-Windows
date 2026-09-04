@@ -122,4 +122,6 @@ jobs:
 
       - name: create GitHub Release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" release-artifacts/* --repo "$GITHUB_REPOSITORY" --generate-notes
