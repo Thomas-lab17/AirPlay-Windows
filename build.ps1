@@ -255,6 +255,7 @@ function Build-Application {
     Assert-BeaconPythonPackages -Python $beaconPython
     Ensure-BonjourSdk
     New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+    $env:BONJOUR_SDK_HOME = $bonjourSdk
 
     $cmake = Join-Path $runtimeBin "cmake.exe"
     Invoke-Native `
@@ -266,6 +267,7 @@ function Build-Application {
             "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
             "-DNO_MARCH_NATIVE=ON",
+            "-DUSE_DNS_SD=1",
             "-UDNSSD_INCLUDE_DIR"
         )
     Invoke-Native `
