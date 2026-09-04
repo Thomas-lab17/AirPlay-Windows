@@ -4,6 +4,8 @@ Free (GPLv3) AirPlay mirror + audio receiver for Windows — turn a Windows PC i
 
 ![Build](https://github.com/Thomas-lab17/AirPlay-Windows/actions/workflows/build-airplay-windows.yml/badge.svg)
 
+**Français** : guide d'utilisation complet — [Lire en français](README.fr.md)
+
 ## Installation
 
 Download the latest release from the [Releases page](https://github.com/Thomas-lab17/AirPlay-Windows/releases/latest). Pick the **x64** MSI or portable ZIP for virtually all PCs; choose **arm64** only on Windows-on-ARM devices.
