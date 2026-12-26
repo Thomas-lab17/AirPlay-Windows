@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "airplayworker.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -94,9 +95,10 @@ static int runRuntimeSelfTest(const QString &appPath) {
 }
 
 int main(int argc, char *argv[]) {
+    const bool engine = argc == 2 && QByteArray(argv[1]) == "--uxplay-engine";
 #ifdef _WIN32
     // if the process was started from a console (CMD/PowerShell), attach to it so we can see qDebug() output.
-    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+    if (!engine && AttachConsole(ATTACH_PARENT_PROCESS)) {
         // redirect stdout and stderr to the console
         FILE* fp;
         freopen_s(&fp, "CONOUT$", "w", stdout);
@@ -136,6 +138,9 @@ int main(int argc, char *argv[]) {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     QString path = QDir::toNativeSeparators(appPath) + ";" + env.value("PATH");
     qputenv("PATH", path.toUtf8());
+
+    // UxPlay calls exit() on cleanup and on invalid options. Never run it in the tray process.
+    if (engine) return AirPlayWorker::runEngine();
 
     if (app.arguments().contains("--self-test")) {
         return runRuntimeSelfTest(appPath);

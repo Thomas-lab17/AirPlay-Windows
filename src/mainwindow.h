@@ -33,7 +33,7 @@ private slots:
     void openListArgsFile();
     void quit();
     void onAirplayStarted();
-    void onAirplayStopped();
+    void onAirplayStopped(int exitCode, QProcess::ExitStatus status);
     void onAirplayError(const QString &message);
     void toggleBle(bool checked); // bluetooth
     void toggleForceFullscreen(bool checked);

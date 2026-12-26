@@ -61,6 +61,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     // Bonjour improves device discovery, but the server can also run without it.
     if (ensureBonjourServiceInstalled()) {
+        m_worker = new AirPlayWorker(this);
+        connect(m_worker, &QProcess::started, this, &MainWindow::onAirplayStarted);
+        connect(m_worker, &QProcess::finished, this, &MainWindow::onAirplayStopped);
+        connect(m_worker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart) {
+                stopBluetoothBeacon();
+                onAirplayError(m_worker->errorString());
+            }
+        });
         startServer();
     } else {
         m_quitting = true;
@@ -342,7 +351,7 @@ void MainWindow::applyRendererAndFullscreenArgs(QStringList &args) {
 }
 
 void MainWindow::startServer() {
-    if (m_worker && m_worker->isRunning()) return;
+    if (m_quitting || m_worker->state() != QProcess::NotRunning) return;
 
     QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(appData);
@@ -364,34 +373,17 @@ void MainWindow::startServer() {
     if (m_bleCheckbox->isChecked()) {
         QString bleFilePath = QDir::toNativeSeparators(appData + "/uxplay_status.ble");
         args << "-ble" << bleFilePath;
-        startBluetoothBeacon
-    (bleFilePath);
+        startBluetoothBeacon(bleFilePath);
     } else {
         stopBluetoothBeacon();
     }
 
-    m_worker = new AirPlayWorker(this);
-    m_worker->setArgs(args);
-
-    connect(m_worker, &AirPlayWorker::started, this, &MainWindow::onAirplayStarted);
-    connect(m_worker, &AirPlayWorker::stopped, this, &MainWindow::onAirplayStopped);
-    connect(m_worker, &AirPlayWorker::finished, m_worker, &QObject::deleteLater);
-
-    m_worker->start();
+    m_worker->startAirplay(args);
 }
 
 void MainWindow::stopServer() {
     stopBluetoothBeacon();
-    if (m_worker) {
-        m_worker->disconnect();
-        if (m_worker->isRunning()) {
-            QMetaObject::invokeMethod(m_worker, &AirPlayWorker::stopAirplay, Qt::QueuedConnection);
-            if (!m_worker->wait(1000)) {
-                m_worker->terminate();
-            }
-        }
-        m_worker = nullptr;
-    }
+    if (m_worker) m_worker->stopAirplay();
     m_running = false;
     updateStatus();
 }
@@ -420,7 +412,7 @@ void MainWindow::onAirplayStarted() {
         }
 
         RenameData info;
-        info.pid = GetCurrentProcessId();
+        info.pid = static_cast<DWORD>(m_worker->processId());
         info.newTitle = "AirPlay Video Stream (ALT+ENTER for Fullscreen)"; 
 
         EnumWindows(EnumWindowsProcRename, reinterpret_cast<LPARAM>(&info));
@@ -429,14 +421,17 @@ void MainWindow::onAirplayStarted() {
 
 }
 
-void MainWindow::onAirplayStopped() {
+void MainWindow::onAirplayStopped(int exitCode, QProcess::ExitStatus status) {
     m_running = false;
     updateStatus();
-    
-    if (!m_quitting) {
-        qDebug() << "Session ended, restarting server to stay ready...";
-        QTimer::singleShot(1000, this, &MainWindow::startServer);
+    if (m_quitting) return;
+
+    if (status == QProcess::CrashExit || exitCode != 0) {
+        stopBluetoothBeacon();
+        onAirplayError(QString("UxPlay exited with code %1. Check arguments and restart.").arg(exitCode));
+        return;
     }
+    QTimer::singleShot(1000, this, &MainWindow::startServer);
 }
 
 void MainWindow::onAirplayError(const QString &message) {
