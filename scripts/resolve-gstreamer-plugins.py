@@ -47,7 +47,7 @@ def main() -> int:
     missing: list[str] = []
 
     for feature_name in read_features(args.features):
-        feature = registry.find_feature(feature_name, Gst.ElementFactory)
+        feature = registry.lookup_feature(feature_name)
         if feature is None:
             missing.append(feature_name)
             continue

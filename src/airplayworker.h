@@ -3,9 +3,13 @@
 #include <QProcess>
 
 class AirPlayWorker : public QProcess {
+    Q_OBJECT
 public:
-    using QProcess::QProcess;
+    explicit AirPlayWorker(QObject *parent);
     void startAirplay(const QStringList &args);
     void stopAirplay();
     static int runEngine();
+
+signals:
+    void engineReady();
 };

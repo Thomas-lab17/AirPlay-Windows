@@ -72,11 +72,7 @@ static int runRuntimeSelfTest(const QString &appPath) {
             }
 
             const QByteArray featureUtf8 = featureName.toUtf8();
-            GstPluginFeature *feature = gst_registry_find_feature(
-                registry,
-                featureUtf8.constData(),
-                GST_TYPE_ELEMENT_FACTORY
-            );
+            GstPluginFeature *feature = gst_registry_lookup_feature(registry, featureUtf8.constData());
             if (!feature) {
                 fprintf(stderr, "SELF-TEST ERROR: GStreamer feature missing: %s\n",
                         featureUtf8.constData());

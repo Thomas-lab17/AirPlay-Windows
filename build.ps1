@@ -349,9 +349,7 @@ function Write-BuildManifest {
         architecture = $Architecture
         branch = $sourceRef
         commit = (& git -C $projectRoot rev-parse HEAD).Trim()
-        # Read the gitlink directly. `git submodule` launches helper shell
-        # scripts whose Unix utilities might not be on PATH in PowerShell.
-        libuxplayCommit = (& git -C $projectRoot rev-parse HEAD:libuxplay).Trim()
+        libuxplayCommit = (& git -C (Join-Path $projectRoot 'libuxplay') rev-parse HEAD).Trim()
         cmake = (& $cmake --version | Select-Object -First 1)
         msys2Python = (& $python --version 2>&1)
         beaconPython = (& $beaconPython --version 2>&1)

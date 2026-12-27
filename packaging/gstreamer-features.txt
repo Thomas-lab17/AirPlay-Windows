@@ -22,6 +22,7 @@ avdec_h264
 avdec_h265
 h264parse
 h265parse
+capssetter
 decodebin
 videoconvert
 videoscale
@@ -38,6 +39,9 @@ mp4mux
 aacparse
 
 # HLS playback
+application/x-hls
+video/mpegts
+tsdemux
 playbin
 playbin3
 souphttpsrc
