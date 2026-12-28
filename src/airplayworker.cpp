@@ -1,46 +1,76 @@
 #include "airplayworker.h"
 #include "uxplay_api.h"
-#include <QDebug>
+
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <glib.h>
+#include <windows.h>
+#include <iostream>
 #include <vector>
 
-AirPlayWorker::AirPlayWorker(QObject *parent) : QThread(parent) {}
+static constexpr char readyMarker[] = "\x1eUXPLAY_READY";
 
-void AirPlayWorker::setArgs(const QStringList &args) {
-    m_args = args;
+AirPlayWorker::AirPlayWorker(QObject *parent) : QProcess(parent) {
+    setProcessChannelMode(QProcess::ForwardedOutputChannel);
+    setReadChannel(QProcess::StandardError);
+    connect(this, &QProcess::readyReadStandardError, this, [this]() {
+        while (canReadLine()) {
+            const QByteArray line = readLine();
+            if (line.trimmed() == readyMarker) emit engineReady();
+            else fwrite(line.constData(), 1, line.size(), stderr);
+        }
+    });
+    connect(this, &QProcess::finished, this, [this]() {
+        const QByteArray tail = readAllStandardError();
+        if (!tail.isEmpty()) fwrite(tail.constData(), 1, tail.size(), stderr);
+    });
 }
 
-void AirPlayWorker::run() {
-    std::vector<QByteArray> argBytes;
-    std::vector<char *> argv;
-    
-    argBytes.push_back(QByteArray("uxplay"));
-    argv.push_back(argBytes.back().data());
-
-    for (const auto &arg : m_args) {
-        if (arg.trimmed().isEmpty()) continue;
-        argBytes.push_back(arg.toUtf8());
-        argv.push_back(argBytes.back().data());
-    }
-
-    qDebug() << "Starting UxPlay engine with arguments:" << m_args;
-    emit started();
-
-    int ret = 0;
-
-    // Loop con controllo di interruzione
-    while (!isInterruptionRequested()) {
-        ret = start_uxplay(static_cast<int>(argv.size()), argv.data());
-
-        // Se il processo termina, esci dal loop
-        if (ret != 0) {
-            emit errorOccurred(QString("Engine exited with code %1").arg(ret));
-            break;
-        }
-    }
-
-    emit stopped();
+void AirPlayWorker::startAirplay(const QStringList &args) {
+    // Keep passwords and other private arguments off the Windows command line.
+    start(QCoreApplication::applicationFilePath(), {"--uxplay-engine"});
+    write(QJsonDocument(QJsonArray::fromStringList(args)).toJson(QJsonDocument::Compact) + '\n');
 }
 
 void AirPlayWorker::stopAirplay() {
-    stop_uxplay();
+    closeWriteChannel();
+    if (state() != NotRunning && !waitForFinished(3000)) {
+        kill();
+        waitForFinished();
+    }
+}
+
+int AirPlayWorker::runEngine() {
+    std::string line;
+    if (!std::getline(std::cin, line)) return 1;
+    const auto input = QJsonDocument::fromJson(QByteArray::fromStdString(line));
+    if (!input.isArray()) return 1;
+
+    // The BLE beacon checks argv[0] against the process owning the advertised PID.
+    QList<QByteArray> args{QFileInfo(QCoreApplication::applicationFilePath()).fileName().toUtf8()};
+    for (const auto &arg : input.array()) {
+        if (!arg.isString()) return 1;
+        args.append(arg.toString().toUtf8());
+    }
+    std::vector<char *> argv;
+    argv.reserve(args.size() + 1);
+    for (auto &arg : args) argv.push_back(arg.data());
+    argv.push_back(nullptr);
+
+    // Process creation alone does not mean that the server is listening.
+    g_idle_add([](gpointer) -> gboolean {
+        fprintf(stderr, "\n%s\n", readyMarker);
+        fflush(stderr);
+        return G_SOURCE_REMOVE;
+    }, nullptr);
+    // A closed pipe means Quit, Restart, or loss of parent. Stop on UxPlay's GLib thread.
+    g_timeout_add(100, [](gpointer) -> gboolean {
+        if (PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE), nullptr, 0, nullptr, nullptr, nullptr))
+            return G_SOURCE_CONTINUE;
+        stop_uxplay();
+        return G_SOURCE_REMOVE;
+    }, nullptr);
+    return start_uxplay(static_cast<int>(args.size()), argv.data());
 }

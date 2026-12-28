@@ -1,24 +1,15 @@
 #pragma once
 
-#include <QThread>
-#include <QStringList>
+#include <QProcess>
 
-class AirPlayWorker : public QThread {
+class AirPlayWorker : public QProcess {
     Q_OBJECT
-
 public:
-    explicit AirPlayWorker(QObject *parent = nullptr);
-    void setArgs(const QStringList &args);
+    explicit AirPlayWorker(QObject *parent);
+    void startAirplay(const QStringList &args);
     void stopAirplay();
+    static int runEngine();
 
 signals:
-    void started();
-    void stopped();
-    void errorOccurred(const QString &message);
-
-protected:
-    void run() override;
-
-private:
-    QStringList m_args;
+    void engineReady();
 };

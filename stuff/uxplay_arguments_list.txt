@@ -4,7 +4,9 @@ Options:
 -h265     Support h265 (4K) video (with h265 versions of h264 plugins)
 -hls [v]  Support HTTP Live Streaming (currently Youtube video only)
           v = 2 or 3 (default 3) optionally selects video player version
--scrsv n  Screensaver override n: 0=off 1=on during activity 2=always on
+-custom s Limit HLS resolution by codec, e.g. "HEVC:1440,720; VP9:1080; AV1:0"
+-rpi n    Use a Raspberry Pi HLS profile: 3, 4, 5 or 30, 40, 50 with active cooling
+-scrsv n  Keep display and PC awake: 0=off 1=during video or audio (default) 2=always
 -pin[xxxx]Use a 4-digit pin code to control client access (default: no)
           default pin is random: optionally use fixed pin xxxx
 -reg [fn] Keep a register in $HOME/.uxplay.register to verify returning

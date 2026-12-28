@@ -56,6 +56,11 @@ Environment variables are expanded when the app starts. For example:
 
 After editing `arguments.txt`, restart the app to apply the new arguments.
 
+By default (`-scrsv 1`), AirPlay-Windows keeps the display and PC awake during
+screen mirroring and audio playback, including Audio Only mode. Normal idle
+timeouts resume when playback ends. Use `-scrsv 0` to leave power management to
+Windows or `-scrsv 2` to keep both awake even while waiting for a connection.
+
 ### Alternative discovery: Bluetooth LE beacon
 
 AirPlay-Windows ships with a Bluetooth LE beacon as an alternative discovery

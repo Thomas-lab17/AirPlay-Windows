@@ -74,6 +74,12 @@ Les variables d'environnement sont développées au démarrage. Exemple :
 
 Après modification de `arguments.txt`, **redémarrez l'application** pour appliquer les changements.
 
+Par défaut (`-scrsv 1`), AirPlay-Windows empêche la mise en veille de l'écran et du PC
+pendant la recopie d'écran et la lecture audio, y compris en mode Audio Only.
+À la fin de la lecture, les délais de veille habituels s'appliquent à nouveau.
+Utilisez `-scrsv 0` pour laisser Windows gérer la veille ou `-scrsv 2` pour empêcher
+la mise en veille même en attente de connexion.
+
 ### Découverte alternative : balise Bluetooth LE
 
 AirPlay-Windows embarque une balise Bluetooth LE comme voie de découverte alternative quand le mDNS (Bonjour) ne trouve pas le PC. Cochez **Enable Bluetooth Discovery** (activé par défaut) : le serveur s'annonce alors en Bluetooth LE et reste découvrable par votre iPhone/iPad/Mac.

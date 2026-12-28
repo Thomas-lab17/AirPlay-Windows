@@ -71,7 +71,7 @@ Bonjour SDK            generated/cached SDK for the selected architecture
 
 ## How runtime bundling works
 
-`packaging/gstreamer-features.txt` contains stable GStreamer element names. 
+`packaging/gstreamer-features.txt` lists GStreamer elements and media type detectors.
 During every build, the installed GStreamer registry maps
 those names to the current plugin DLLs.
 

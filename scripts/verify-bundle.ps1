@@ -103,9 +103,10 @@ try {
     $env:GIO_EXTRA_MODULES = Join-Path $stage "lib\gio\modules"
     $env:FONTCONFIG_PATH = Join-Path $stage "etc\fonts"
 
-    & (Join-Path $stage "AirPlay-Windows.exe") --self-test
-    if ($LASTEXITCODE -ne 0) {
-        throw "AirPlay-Windows runtime self-test failed with exit code $LASTEXITCODE"
+    $test = Start-Process -FilePath (Join-Path $stage "AirPlay-Windows.exe") `
+        -ArgumentList '--self-test' -NoNewWindow -Wait -PassThru
+    if ($test.ExitCode -ne 0) {
+        throw "AirPlay-Windows runtime self-test failed with exit code $($test.ExitCode)"
     }
 }
 finally {

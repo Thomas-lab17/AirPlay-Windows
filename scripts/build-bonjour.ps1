@@ -23,15 +23,14 @@ $sourcePlatformDirectory = if ($Architecture -eq "arm64") { "arm64" } else { "x6
 $sdk = Join-Path $ProjectRoot "Bonjour SDK"
 $required = @(
     (Join-Path $sdk "Include\dns_sd.h"),
-    (Join-Path $sdk "Lib\x64\dnssd.lib"),
+    (Join-Path $sdk "Lib\$Architecture\dnssd.lib"),
     (Join-Path $sdk "Bin\$Architecture\dnssd.dll"),
     (Join-Path $sdk "Bin\$Architecture\mDNSResponder.exe"),
     (Join-Path $sdk "build-info.json")
 )
-if ($Architecture -eq "arm64") {
-    $required += (Join-Path $sdk "Lib\arm64\dnssd.lib")
-}
 
+$patchPath = Join-Path $ProjectRoot "mdnsresponder-patches\2881.patch"
+$patchSha256 = (Get-FileHash $patchPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $cacheValid = @($required | Where-Object { -not (Test-Path $_) }).Count -eq 0
 if ($cacheValid) {
     try {
@@ -39,7 +38,12 @@ if ($cacheValid) {
             -LiteralPath (Join-Path $sdk "build-info.json") `
             -Raw |
             ConvertFrom-Json
-        $cacheValid = $buildInfo.architecture -eq $Architecture
+        $cacheValid = (
+            $buildInfo.source -eq "apple-oss-distributions/mDNSResponder" -and
+            $buildInfo.tag -eq "rel/mDNSResponder-2881" -and
+            $buildInfo.architecture -eq $Architecture -and
+            $buildInfo.patchSha256 -eq $patchSha256
+        )
     }
     catch {
         $cacheValid = $false
@@ -111,34 +115,43 @@ if ($LASTEXITCODE -ne 0) {
     throw "Unable to clone mDNSResponder."
 }
 
-& git -C $sourceDir apply `
-    (Join-Path $ProjectRoot "mdnsresponder-patches\2881.patch")
+& git -C $sourceDir apply $patchPath
 if ($LASTEXITCODE -ne 0) {
     throw "Unable to apply the mDNSResponder patch."
 }
 
+# Older VS 2022 builds lack -getProperty and already match Apple's v143 projects.
+$toolsetArgs = @()
+if ((Get-Item -LiteralPath $msbuild).VersionInfo.FileMajorPart -ge 18) {
+    $toolset = & $msbuild `
+        (Join-Path $sourceDir "mDNSWindows\DLL\dnssd.vcxproj") `
+        /nologo /p:Configuration=Release /p:Platform=$msbuildPlatform `
+        -getProperty:DefaultPlatformToolset
+    if ($LASTEXITCODE -ne 0 -or $toolset -notmatch '^v\d+$') {
+        throw "Unable to detect the MSBuild default C++ toolset."
+    }
+    $toolsetArgs = @("/p:PlatformToolset=$toolset")
+}
+
 & $msbuild `
     (Join-Path $sourceDir "mDNSWindows\DLL\dnssd.vcxproj") `
-    /m /t:Build /p:Configuration=Release /p:Platform=$msbuildPlatform
+    /m /t:Build /p:Configuration=Release /p:Platform=$msbuildPlatform @toolsetArgs
 if ($LASTEXITCODE -ne 0) {
     throw "dnssd.dll build failed."
 }
 
 & $msbuild `
     (Join-Path $sourceDir "mDNSWindows\SystemService\mDNSResponder.vcxproj") `
-    /m /t:Build /p:Configuration=Release /p:Platform=$msbuildPlatform
+    /m /t:Build /p:Configuration=Release /p:Platform=$msbuildPlatform @toolsetArgs
 if ($LASTEXITCODE -ne 0) {
     throw "mDNSResponder.exe build failed."
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $sdk "Include") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $sdk "Lib\x64") | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $sdk "Lib\$Architecture") |
+    Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $sdk "Bin\$Architecture") |
     Out-Null
-if ($Architecture -eq "arm64") {
-    New-Item -ItemType Directory -Force -Path (Join-Path $sdk "Lib\arm64") |
-        Out-Null
-}
 
 Copy-Item `
     (Join-Path $sourceDir "mDNSShared\dns_sd.h") `
@@ -146,16 +159,8 @@ Copy-Item `
     -Force
 Copy-Item `
     (Join-Path $sourceDir "mDNSWindows\DLL\$sourcePlatformDirectory\Release\dnssd.lib") `
-    (Join-Path $sdk "Lib\x64\dnssd.lib") `
+    (Join-Path $sdk "Lib\$Architecture\dnssd.lib") `
     -Force
-if ($Architecture -eq "arm64") {
-    # libuxplay currently looks under Lib\x64 on Windows. Keep the native
-    # location as well as the compatibility alias until it is configurable.
-    Copy-Item `
-        (Join-Path $sourceDir "mDNSWindows\DLL\$sourcePlatformDirectory\Release\dnssd.lib") `
-        (Join-Path $sdk "Lib\arm64\dnssd.lib") `
-        -Force
-}
 Copy-Item `
     (Join-Path $sourceDir "mDNSWindows\DLL\$sourcePlatformDirectory\Release\dnssd.dll") `
     (Join-Path $sdk "Bin\$Architecture\dnssd.dll") `
@@ -169,11 +174,7 @@ $stamp = [ordered]@{
     source = "apple-oss-distributions/mDNSResponder"
     tag = "rel/mDNSResponder-2881"
     architecture = $Architecture
-    patchSha256 = (
-        Get-FileHash `
-            (Join-Path $ProjectRoot "mdnsresponder-patches\2881.patch") `
-            -Algorithm SHA256
-    ).Hash.ToLowerInvariant()
+    patchSha256 = $patchSha256
 }
 $stamp | ConvertTo-Json |
     Set-Content (Join-Path $sdk "build-info.json") -Encoding utf8

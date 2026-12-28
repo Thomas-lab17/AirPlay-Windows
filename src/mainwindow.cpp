@@ -19,6 +19,7 @@
 #include <QPushButton>
 #include <QProcessEnvironment>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QSystemTrayIcon>
@@ -61,6 +62,15 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     // Bonjour improves device discovery, but the server can also run without it.
     if (ensureBonjourServiceInstalled()) {
+        m_worker = new AirPlayWorker(this);
+        connect(m_worker, &AirPlayWorker::engineReady, this, &MainWindow::onAirplayStarted);
+        connect(m_worker, &QProcess::finished, this, &MainWindow::onAirplayStopped);
+        connect(m_worker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart) {
+                stopBluetoothBeacon();
+                onAirplayError(m_worker->errorString());
+            }
+        });
         startServer();
     } else {
         m_quitting = true;
@@ -120,11 +130,10 @@ void MainWindow::ensureSettingsFileExists() {
     if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QTextStream out(&file);
         out << "-n AirPlay-Windows -nh";
-        file.close();
     }
 }
 
-QStringList MainWindow::getArgumentsFromFile() {
+bool MainWindow::getArgumentsFromFile(QStringList &args) {
     const QString userPath = userArgumentsPath();
     const QString machinePath = machineArgumentsPath();
     const QString selectedPath = activeArgumentsPath();
@@ -139,15 +148,17 @@ QStringList MainWindow::getArgumentsFromFile() {
                       << QDir::toNativeSeparators(selectedPath);
 
     QFile file(selectedPath);
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QString content = expandEnvironmentVariables(QTextStream(&file).readAll().trimmed());
-        file.close();
-        return QProcess::splitCommand(content);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        onAirplayError(tr("Cannot open %1: %2").arg(selectedPath, file.errorString()));
+        return false;
     }
-
-    qWarning().noquote()
-        << "[arguments] Unable to read the selected file; using built-in defaults.";
-    return QStringList() << "-n" << "AirPlay-Windows" << "-nh";
+    const QString content = QTextStream(&file).readAll();
+    if (file.error() != QFileDevice::NoError) {
+        onAirplayError(tr("Cannot read %1: %2").arg(selectedPath, file.errorString()));
+        return false;
+    }
+    args = QProcess::splitCommand(expandEnvironmentVariables(content.trimmed()));
+    return true;
 }
 
 void MainWindow::setupUI() {
@@ -265,7 +276,7 @@ void MainWindow::onTrayActivated(QSystemTrayIcon::ActivationReason reason) {
 void MainWindow::toggleBle(bool checked) {
     QSettings settings;
     
-    if (settings.value("ble_enabled").toBool() == checked) {
+    if (settings.value("ble_enabled", true).toBool() == checked) {
         return;
     }
 
@@ -324,7 +335,7 @@ void MainWindow::applyRendererAndFullscreenArgs(QStringList &args) {
     for (int i = 0; i < args.size();) {
         if (args[i] == "-vs") {
             args.removeAt(i);
-            if (i < args.size()) {
+            if (i < args.size() && !args[i].startsWith("-")) {
                 args.removeAt(i);
             }
             continue;
@@ -342,15 +353,12 @@ void MainWindow::applyRendererAndFullscreenArgs(QStringList &args) {
 }
 
 void MainWindow::startServer() {
-    if (m_worker && m_worker->isRunning()) return;
-
-    QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(appData);
+    if (m_quitting || m_worker->state() != QProcess::NotRunning) return;
+    QStringList args;
+    if (!getArgumentsFromFile(args)) return;
     
-    QStringList args = getArgumentsFromFile();
-    
-    int bleIdx = args.indexOf("-ble");
-    if (bleIdx != -1) {
+    for (int bleIdx = args.indexOf("-ble"); bleIdx != -1;
+         bleIdx = args.indexOf("-ble")) {
         args.removeAt(bleIdx);
         if (bleIdx < args.size() && !args[bleIdx].startsWith("-")) {
             args.removeAt(bleIdx);
@@ -359,84 +367,64 @@ void MainWindow::startServer() {
 
     applyRendererAndFullscreenArgs(args);
 
-    // Only add -ble and start beacon if checkbox is checked
-    if (!m_bleCheckbox) return;
+    // Each worker owns its status file, including during overlapping restarts.
     if (m_bleCheckbox->isChecked()) {
-        QString bleFilePath = QDir::toNativeSeparators(appData + "/uxplay_status.ble");
-        args << "-ble" << bleFilePath;
-        startBluetoothBeacon
-    (bleFilePath);
+        m_beaconDir.emplace();
+        if (!m_beaconDir->isValid()) {
+            onAirplayError(m_beaconDir->errorString());
+            return;
+        }
+        args << "-ble" << m_beaconDir->filePath("uxplay_status.ble");
     } else {
-        stopBluetoothBeacon();
+        m_beaconDir.reset();
+        args << "-ble" << "off";
     }
-
-    m_worker = new AirPlayWorker(this);
-    m_worker->setArgs(args);
-
-    connect(m_worker, &AirPlayWorker::started, this, &MainWindow::onAirplayStarted);
-    connect(m_worker, &AirPlayWorker::stopped, this, &MainWindow::onAirplayStopped);
-    connect(m_worker, &AirPlayWorker::finished, m_worker, &QObject::deleteLater);
-
-    m_worker->start();
+    m_worker->startAirplay(args);
 }
 
 void MainWindow::stopServer() {
     stopBluetoothBeacon();
-    if (m_worker) {
-        m_worker->disconnect();
-        if (m_worker->isRunning()) {
-            QMetaObject::invokeMethod(m_worker, &AirPlayWorker::stopAirplay, Qt::QueuedConnection);
-            if (!m_worker->wait(1000)) {
-                m_worker->terminate();
-            }
-        }
-        m_worker = nullptr;
-    }
+    if (m_titleTimer) m_titleTimer->stop();
+    if (m_worker) m_worker->stopAirplay();
     m_running = false;
     updateStatus();
 }
 
 
 void MainWindow::onAirplayStarted() {
+    if (m_quitting) return;
     m_running = true;
     updateStatus();
+    if (m_beaconDir) startBluetoothBeacon(m_beaconDir->filePath("uxplay_status.ble"));
 
-    printf("onAirplayStarted()!\n");
+    const QString mode = m_rendererCombo ? m_rendererCombo->currentData().toString() : QString();
+    if (mode != "d3d11" && mode != "d3d12") return;
 
-    // Only explicitly selected Direct3D sinks are known to support Alt+Enter.
-    // Leave automatically selected GStreamer sink windows unchanged.
-    if (!m_rendererCombo ||
-        m_rendererCombo->currentData().toString() == "auto") {
-        return;
+    if (!m_titleTimer) {
+        m_titleTimer = new QTimer(this);
+        connect(m_titleTimer, &QTimer::timeout, this, [this]() {
+            RenameData info;
+            info.pid = static_cast<DWORD>(m_worker->processId());
+            info.newTitle = "AirPlay Video Stream (ALT+ENTER for Fullscreen)";
+            EnumWindows(EnumWindowsProcRename, reinterpret_cast<LPARAM>(&info));
+        });
     }
-
-    // Rename the video window when it pops up.
-    QTimer *monitorTimer = new QTimer(this);
-    connect(monitorTimer, &QTimer::timeout, this, [this, monitorTimer]() {
-        if (!m_running) {
-            monitorTimer->stop();
-            monitorTimer->deleteLater();
-            return;
-        }
-
-        RenameData info;
-        info.pid = GetCurrentProcessId();
-        info.newTitle = "AirPlay Video Stream (ALT+ENTER for Fullscreen)"; 
-
-        EnumWindows(EnumWindowsProcRename, reinterpret_cast<LPARAM>(&info));
-    });
-    monitorTimer->start(5000);
-
+    m_titleTimer->start(5000);
 }
 
-void MainWindow::onAirplayStopped() {
+void MainWindow::onAirplayStopped(int exitCode, QProcess::ExitStatus status) {
+    const bool wasRunning = m_running;
     m_running = false;
+    if (m_titleTimer) m_titleTimer->stop();
+    stopBluetoothBeacon();
     updateStatus();
-    
-    if (!m_quitting) {
-        qDebug() << "Session ended, restarting server to stay ready...";
-        QTimer::singleShot(1000, this, &MainWindow::startServer);
+    if (m_quitting) return;
+
+    if (!wasRunning || status == QProcess::CrashExit || exitCode != 0) {
+        onAirplayError(QString("UxPlay exited with code %1. Check arguments and restart.").arg(exitCode));
+        return;
     }
+    QTimer::singleShot(1000, this, &MainWindow::startServer);
 }
 
 void MainWindow::onAirplayError(const QString &message) {
@@ -464,8 +452,7 @@ void MainWindow::setAutostart(bool enabled) {
 }
 
 void MainWindow::startBluetoothBeacon(const QString &path) {
-    if (m_beacon && m_beacon->state() != QProcess::NotRunning)
-        return;
+    if (m_beacon) return;
 
     QString exe = QApplication::applicationDirPath() + "/uxplay-bluetooth-beacon.exe";
     if (!QFile::exists(exe)) {
@@ -482,7 +469,7 @@ void MainWindow::startBluetoothBeacon(const QString &path) {
     });
 
     // Pass the explicit path to the beacon file
-    m_beacon->start(exe, {"--path", path});
+    m_beacon->start(exe, {"--path", path, "--watch-stdin"});
     qDebug() << "Beacon process started watching:" << path;
 }
 
@@ -491,11 +478,11 @@ void MainWindow::stopBluetoothBeacon() {
     
     qDebug() << "Stopping beacon process";
     if (m_beacon->state() != QProcess::NotRunning) {
-        m_beacon->terminate();
-        if (!m_beacon->waitForFinished(500)) {
+        m_beacon->closeWriteChannel();
+        if (!m_beacon->waitForFinished(2000)) {
             qDebug() << "Beacon didn't terminate, killing";
             m_beacon->kill();
-            m_beacon->waitForFinished(100);
+            m_beacon->waitForFinished(500);
         }
     }
     
@@ -529,6 +516,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 void MainWindow::updateStatus() {
     QString status = m_running ? "UxPlay server running" : "UxPlay server stopped";
     m_statusLabel->setText(status);
+    const QSignalBlocker blocker(m_autostartCheckbox);
     m_autostartCheckbox->setChecked(isAutostartEnabled());
 }
 

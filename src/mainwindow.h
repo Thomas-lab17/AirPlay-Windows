@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include <QLabel>
@@ -10,9 +11,11 @@
 #include <QProcess>
 #include <QCheckBox>
 #include <QMessageBox>
+#include <QTemporaryDir>
 
 class QMenu;
 class QAction;
+class QTimer;
 class AirPlayWorker;
 
 class MainWindow : public QMainWindow {
@@ -33,7 +36,7 @@ private slots:
     void openListArgsFile();
     void quit();
     void onAirplayStarted();
-    void onAirplayStopped();
+    void onAirplayStopped(int exitCode, QProcess::ExitStatus status);
     void onAirplayError(const QString &message);
     void toggleBle(bool checked); // bluetooth
     void toggleForceFullscreen(bool checked);
@@ -50,9 +53,11 @@ private:
     void stopBluetoothBeacon();
     void applyRendererAndFullscreenArgs(QStringList &args);
 
+    std::optional<QTemporaryDir> m_beaconDir;
     QProcess *m_beacon = nullptr;
+    QTimer *m_titleTimer = nullptr;
 
-    QStringList getArgumentsFromFile();
+    bool getArgumentsFromFile(QStringList &args);
     void ensureSettingsFileExists();
     QString userArgumentsPath() const;
     QString machineArgumentsPath() const;
